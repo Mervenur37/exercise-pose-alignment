@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+cache/
+output/
+videos/prepared/
+models/*.task
+yedek/

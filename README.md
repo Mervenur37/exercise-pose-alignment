@@ -1,0 +1,132 @@
+# Exercise Pose Alignment
+
+*Image Processing term project, Eskişehir Osmangazi University (ESOGÜ).*
+Aligning and overlaying a reference exercise movement and a user movement.
+
+This application places a reference exercise movement over a user performing the
+same movement. Both **temporal alignment** (Dynamic Time Warping) and **spatial
+alignment** (pelvis centering + torso-length scaling) are implemented, and the
+differences between the two movements are shown on the user video with
+colour-coded limbs.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `main.py` | Command-line entry point (pose → alignment → rendering → outputs) |
+| `pose.py` | MediaPipe Pose Landmarker extraction, low-confidence handling, smoothing, cache |
+| `align.py` | Spatial alignment, DTW temporal alignment, limb difference measure |
+| `render.py` | Overlay drawing (reference skeleton, coloured user skeleton, ghost, labels) |
+| `app.py` | Optional Gradio web interface (upload or webcam-record, one-click comparison) |
+| `Yoga_Alignment_Colab.ipynb` | Google Colab notebook that runs everything step by step |
+| `kurulum.bat` / `baslat.bat` | Windows: one-time setup / start the web interface |
+| `requirements.txt` | Python packages |
+
+## Setup
+
+**Google Colab (recommended):** open `Yoga_Alignment_Colab.ipynb` and run the cells in order.
+
+**Local machine (Python 3.10–3.12):**
+
+```bash
+pip install -r requirements.txt
+mkdir models
+# download the pose model (about 9 MB)
+curl -L -o models/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+```
+
+`ffmpeg` is used to convert the output to H.264 so it plays in browsers. If no system `ffmpeg` is found, the copy bundled with the `imageio-ffmpeg` package is used.
+
+**Windows shortcut:** double-click `kurulum.bat` once (creates `.venv`, installs packages, downloads the model), then `baslat.bat` to open the web interface.
+
+## Run
+
+```bash
+# aligned result (temporal + spatial alignment)
+python main.py --ref videos/reference.mp4 --user videos/user.mp4 --out output/aligned.mp4
+
+# unaligned baseline for comparison (equal frame index, raw coordinates)
+python main.py --ref videos/reference.mp4 --user videos/user.mp4 --out output/unaligned.mp4 --no-align
+```
+
+Any pair of videos can be used, provided that both show the **same movements in
+the same order**, filmed from a **similar (front) camera viewpoint** with the whole
+body visible.
+
+### Outputs (next to `--out`)
+
+- `*.mp4`: overlay video
+- `*_dtw.png`: DTW path compared with the equal-speed diagonal and the equal-frame-index line
+- `*_matches.csv`: matched reference frame and match score for every user frame
+- `*_example_frame.jpg`: example frame showing a frame correspondence (for example "User frame 57 ↔ Ref frame 42")
+
+The console summary also reports the mean limb angle difference, the share of limbs below the green threshold and the three limbs that differ most.
+
+### Main parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `--model` | `models/pose_landmarker_full.task` | MediaPipe model file |
+| `--mirror` | `auto` | Mirror the reference if the user followed the video like a mirror. `auto` chooses by DTW cost |
+| `--vis-threshold` | `0.5` | Landmarks with visibility below this are treated as low confidence |
+| `--smooth` | `5` | Temporal moving-average window (frames) for landmarks |
+| `--good-deg` / `--bad-deg` | `15` / `30` | Limb direction difference thresholds for green / yellow / red |
+| `--alpha` | `0.35` | Transparency of the reference "ghost" silhouette |
+| `--no-ghost` | off | Draw skeletons only |
+| `--no-align` | off | Unaligned baseline |
+
+### Web interface (optional)
+
+```bash
+pip install gradio
+python app.py            # local: http://127.0.0.1:7860
+python app.py --share    # also creates a temporary public link
+```
+
+The interface converts every input to H.264 / 30 fps (webcam recordings and phone
+videos included) and then runs `main.py` in the background, so its results are
+identical to the command-line results.
+
+## Method
+
+1. **Pose estimation:** MediaPipe Pose Landmarker (full model, VIDEO mode), 33 landmarks per frame.
+   Landmarks with visibility < 0.5, or frames with no detected person, are marked
+   *low confidence*. Their coordinates are filled by linear interpolation over time
+   and smoothed with a 5-frame moving average. Limbs that touch a low-confidence
+   landmark are drawn grey and excluded from the score.
+2. **Spatial alignment:** each pose is centred at the pelvis (midpoint of the hips)
+   and scaled by the median torso length (shoulder midpoint to hip midpoint) over the
+   video. The reference skeleton is moved into the user image with one whole-body
+   transform `p' = (p − c_ref)·(s_user / s_ref) + c_user`. Limbs are never moved
+   individually, so real differences remain visible. No rotation is applied,
+   because both videos are filmed from the front with an upright camera.
+3. **Temporal alignment:** per-frame feature = 12 normalised joint coordinates
+   (shoulders, elbows, wrists, hips, knees, ankles) + 8 joint angles. The two
+   feature sequences are aligned with a **slope-constrained DTW** (symmetric step
+   pattern with steps (1,1), (2,1), (1,2), so the local speed ratio is between 0.5x
+   and 2x), implemented in `align.py` with numba. Unconstrained DTW can "absorb" a
+   movement that the user did not perform by squeezing those reference frames into a
+   single user frame, which hides the difference. The slope constraint prevents this.
+   If the length ratio of the videos is outside this range, `tslearn.metrics.dtw_path`
+   (Sakoe–Chiba band) is used as a fallback. For every user frame, the median of its
+   matched reference frames is displayed, so playback follows the user's own speed.
+4. **Mirror handling:** people often copy a video like a mirror. With `--mirror auto`
+   the reference is also mirrored (x flipped, left/right landmarks swapped), and the
+   version with the lower DTW cost is used.
+5. **Difference display:** for each limb segment, the angle between the reference and
+   user direction vectors is computed: below 15° green, 15–30° yellow, above 30° red.
+   The match score is the mean of `1 − diff/60°`, clipped to 0–100 %.
+
+## Limitations
+
+- 2D alignment cannot correct large camera viewpoint differences. Both videos should be filmed from the front.
+- Fast movements cause motion blur, and the model may miss wrists or ankles in those frames.
+- DTW assumes that both videos contain the same movements in the same order, and the slope constraint assumes that the user is at most about 2x faster or slower than the reference.
+- Body parts outside the frame (for example the legs when the user stands too close to the camera) are guessed by the model and produce wrong limb directions.
+
+## Sources
+
+- Google, MediaPipe Pose Landmarker (Python guide): https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python
+- tslearn, `dtw_path`: https://tslearn.readthedocs.io/en/stable/gen_modules/metrics/tslearn.metrics.dtw_path.html
+- OpenCV, image blending: https://docs.opencv.org/4.x/d0/d86/tutorial_py_image_arithmetics.html
+- Reference video: "evde fit", *Güne ENERJİK Başla | En Etkili SABAH SPORU RUTİNİ | Ekipmansız*, YouTube, https://www.youtube.com/watch?v=xOvqafL4QW0 (8 exercises, 10 s of each, cut and concatenated; overlays and audio removed)
