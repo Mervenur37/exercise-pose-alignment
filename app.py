@@ -15,6 +15,7 @@ Yerelde:
 
 import hashlib
 import inspect
+import json
 import os
 import re
 import shutil
@@ -27,6 +28,8 @@ import gradio as gr
 HERE = os.path.dirname(os.path.abspath(__file__))
 PREP_DIR = os.path.join(HERE, "videos", "prepared")
 RUNS_DIR = os.path.join(HERE, "output", "runs")
+LIVE_DIR = os.path.join(HERE, "output", "canli")
+VIDEOS_DIR = os.path.join(HERE, "videos")
 MODEL = os.path.join(HERE, "models", "pose_landmarker_full.task")
 
 
@@ -342,64 +345,239 @@ def compare(ref_video, user_video, mirror, ghost, alpha, good_deg, bad_deg,
            "\n".join(log[-40:]))
 
 
+# ============================================================ canli mod
+def _in_colab():
+    try:
+        import google.colab  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _ref_choices():
+    """videos/ klasorundeki referans adaylari (test ve hazirlanmis videolar haric)."""
+    names = {"durus_referans_1dk.mp4": "Duruş egzersizleri (53 sn)",
+             "referans_video_kisa.mp4": "Sabah sporu (80 sn)"}
+    out = []
+    if os.path.isdir(VIDEOS_DIR):
+        for f in sorted(os.listdir(VIDEOS_DIR)):
+            if f.lower().endswith(".mp4") and not f.startswith("test_"):
+                out.append((names.get(f, f), os.path.join(VIDEOS_DIR, f)))
+    return out
+
+
+def _live_summary_html(s):
+    rows = []
+    if s.get("canli_uyum") is not None:
+        v = s["canli_uyum"]
+        rows.append(("Canlı ortalama uyum", f"%{v:.1f}", _score_class(v),
+                     "Hareket yapılırken anlık hesaplanan uyumun ortalaması "
+                     "(kayan pencere eşleştirme)"))
+    if s.get("dtw_uyum") is not None:
+        v = s["dtw_uyum"]
+        rows.append(("Tam analiz uyumu", f"%{v:.1f}", _score_class(v),
+                     "Kayıt bittikten sonra eğim sınırlı DTW + uzamsal hizalama ile"))
+    if s.get("ortalama_gecikme_sn") is not None:
+        g = s["ortalama_gecikme_sn"]
+        txt = "eğitmenle aynı tempoda" if abs(g) < 0.25 else \
+            (f"eğitmenin ortalama {g:.1f} sn gerisinde" if g > 0
+             else f"eğitmenin ortalama {-g:.1f} sn önünde")
+        rows.append(("Tempo", f"{g:+.1f} sn", "", txt))
+    if s.get("kayit_suresi_sn") is not None:
+        rows.append(("Kayıt süresi", f"{s['kayit_suresi_sn']:.0f} sn", "",
+                     f"Referans süresi {s.get('referans_suresi_sn', 0):.0f} sn"))
+    body = "".join(f'<tr><td>{n}</td><td class="v {c}">{v}</td><td class="d">{d}</td></tr>'
+                   for n, v, c, d in rows)
+    return ('<div translate="no" class="notranslate">'
+            '<table class="metrics"><thead><tr><th>Ölçüt</th>'
+            '<th style="text-align:right">Değer</th><th>Açıklama</th></tr></thead>'
+            f'<tbody>{body}</tbody></table></div>')
+
+
+def live_run(ref_choice, ref_upload, cam_index, mirror_cam, back_sec, ghost=True):
+    """'Canli modu baslat' butonu. canli.py'yi tam ekran baslatir, bitince sonuclari gosterir.
+
+    Ciktilar: summary_html, ekran_kaydi, aligned_video, dtw_png, example_jpg, log
+    """
+    none4 = (None, None, None, None)
+    if _in_colab():
+        yield ('<div class="status err">Canlı mod sadece kendi bilgisayarınızda çalışır '
+               '(Colab\'in kamerası ve ekranı yok). Projeyi bilgisayarınızda '
+               '<b>baslat.bat</b> ile açın.</div>',) + none4 + ("",)
+        return
+    ref = prepare_video(ref_upload) if ref_upload else ref_choice
+    if not ref or not os.path.exists(ref):
+        yield ('<div class="status err">Lütfen bir referans video seçin ya da yükleyin.'
+               '</div>',) + none4 + ("",)
+        return
+
+    run_dir = os.path.join(LIVE_DIR, time.strftime("%Y%m%d_%H%M%S"))
+    os.makedirs(run_dir, exist_ok=True)
+    cmd = [sys.executable, "-u", os.path.join(HERE, "canli.py"), "--ref", ref,
+           "--cam", str(int(cam_index or 0)), "--back", str(back_sec), "--model", MODEL,
+           "--run-dir", run_dir, "--no-open"]
+    if not mirror_cam:
+        cmd.append("--no-mirror")
+    if not ghost:
+        cmd.append("--no-ghost")
+
+    log = []
+    status = ("Canlı pencere açılıyor… Tam ekranda kendinizi görünce <b>SPACE</b> ile "
+              "başlayın, <b>ESC</b> ile çıkın. (İlk seferde referansın hazırlanması "
+              "1 dakika kadar sürebilir.)")
+    yield (f'<div class="status">{status}</div>',) + none4 + ("",)
+    proc = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+    for line in proc.stdout:
+        line = line.rstrip()
+        if not line or re.match(r"^(W0000|I0000|E0000|WARNING|INFO: |=== Source|\./third_party)",
+                                line) or "landmark_projection" in line:
+            continue
+        log.append(line)
+        if "Tam analiz" in line:
+            status = "Kayıt tamamlandı. Tam analiz (DTW + uzamsal hizalama) yapılıyor…"
+        elif "Basladi" in line:
+            status = "Canlı mod çalışıyor… Bitince sonuçlar burada görünecek."
+        yield (f'<div class="status">{status}</div>',) + none4 + ("\n".join(log[-40:]),)
+    proc.wait()
+
+    sp = os.path.join(run_dir, "ozet.json")
+    if not os.path.exists(sp):
+        msg = ("Canlı mod tamamlanmadı (pencere erken kapatıldı ya da kamera açılamadı). "
+               "Ayrıntı için işlem kaydına bakın. Tarayıcıda webcam açıksa kapatıp "
+               "tekrar deneyin.")
+        yield (f'<div class="status err">{msg}</div>',) + none4 + ("\n".join(log[-60:]),)
+        return
+    with open(sp, encoding="utf-8") as fh:
+        s = json.load(fh)
+
+    html = _live_summary_html(s)
+    alog = os.path.join(run_dir, "analiz_log.txt")
+    if os.path.exists(alog):
+        with open(alog, encoding="utf-8", errors="replace") as fh:
+            alines = fh.read().splitlines()
+        detail = re.sub(r"<tr><td>Süre</td>.*?</tr>", "", _summary_html(alines, 0))
+        html += ('<div class="sec" style="margin-top:14px" translate="no">'
+                 'Tam analiz ayrıntıları</div>' + detail)
+    if s.get("analiz_hata_kodu"):
+        html += '<div class="status err">Tam analizde hata oluştu (işlem kaydına bakın).</div>'
+    pick = lambda p: p if p and os.path.exists(p) else None
+    yield (html,
+           pick(s.get("ekran_kaydi")),
+           pick(s.get("aligned")),
+           pick(os.path.join(run_dir, "aligned_dtw.png")),
+           pick(os.path.join(run_dir, "aligned_example_frame.jpg")),
+           "\n".join(log[-40:]))
+
+
 # ============================================================ arayuz
 def build_app():
     with gr.Blocks(title="Hareket Hizalama", elem_classes="notranslate") as demo:
         gr.HTML(HEADER_HTML)
-
-        # ---- 1. girdiler: iki video yan yana, ayni boyutta
-        gr.HTML(_sec("1 · Girdiler"))
-        with gr.Row(equal_height=True):
-            ref_in = gr.Video(sources=["upload"], label="Referans video (eğitmen)",
-                              height=340)
-            usr_in = gr.Video(sources=["upload", "webcam"],
-                              label="Kullanıcı videosu (dosya yükle veya webcam ile kaydet)",
-                              height=340)
-
-        # ---- 2. ayarlar: tek yatay serit
-        gr.HTML(_sec("2 · Ayarlar"))
-        with gr.Group():
-            with gr.Row(equal_height=True):
-                mirror = gr.Dropdown(
-                    choices=[("Otomatik algıla", "auto"), ("Aynala", "yes"),
-                             ("Aynalama", "no")],
-                    value="auto", label="Ayna modu", scale=2,
-                    info="Ayna gibi takip edildiyse referans aynalanır")
-                unal = gr.Checkbox(value=True, label="Hizalamasız karşılaştırmayı da üret",
-                                   scale=2)
-                ghost = gr.Checkbox(value=True, label="Referansın saydam silueti", scale=2)
-        with gr.Accordion("Ayrıntılı parametreler", open=False):
-            with gr.Row():
-                alpha = gr.Slider(0.1, 0.8, value=0.35, step=0.05,
-                                  label="Siluet saydamlığı")
-                good = gr.Slider(5, 30, value=15, step=1, label="Yeşil eşiği (°)")
-                bad = gr.Slider(15, 60, value=30, step=1, label="Kırmızı eşiği (°)")
-
-        with gr.Row():
-            btn = gr.Button("Karşılaştır", variant="primary", elem_id="run-btn",
-                            size="lg")
-        gr.HTML(METHOD_HTML)
-
-        # ---- 3. sonuclar: tam genislik
-        gr.HTML(_sec("3 · Sonuçlar"))
-        summary = gr.HTML(EMPTY_HTML)
         with gr.Tabs():
-            with gr.Tab("Hizalanmış video"):
-                out_al = gr.Video(show_label=False, height=520)
-                gr.HTML(LEGEND_HTML)
-            with gr.Tab("Hizalamasız video"):
-                out_un = gr.Video(show_label=False, height=520)
-            with gr.Tab("DTW eşleşme grafiği"):
-                dtw_img = gr.Image(show_label=False, type="filepath", height=520)
-            with gr.Tab("Örnek kare"):
-                ex_img = gr.Image(show_label=False, type="filepath", height=520)
-        with gr.Accordion("İşlem kaydı", open=False):
-            logs = gr.Textbox(show_label=False, lines=14, max_lines=20,
-                              autoscroll=True)
+            with gr.Tab("Video ile karşılaştır"):
 
-        btn.click(compare,
-                  inputs=[ref_in, usr_in, mirror, ghost, alpha, good, bad, unal],
-                  outputs=[summary, out_al, out_un, dtw_img, ex_img, logs])
+                # ---- 1. girdiler: iki video yan yana, ayni boyutta
+                gr.HTML(_sec("1 · Girdiler"))
+                with gr.Row(equal_height=True):
+                    ref_in = gr.Video(sources=["upload"], label="Referans video (eğitmen)",
+                                      height=340)
+                    usr_in = gr.Video(sources=["upload", "webcam"],
+                                      label="Kullanıcı videosu (dosya yükle veya webcam ile kaydet)",
+                                      height=340)
+
+                # ---- 2. ayarlar: tek yatay serit
+                gr.HTML(_sec("2 · Ayarlar"))
+                with gr.Group():
+                    with gr.Row(equal_height=True):
+                        mirror = gr.Dropdown(
+                            choices=[("Otomatik algıla", "auto"), ("Aynala", "yes"),
+                                     ("Aynalama", "no")],
+                            value="auto", label="Ayna modu", scale=2,
+                            info="Ayna gibi takip edildiyse referans aynalanır")
+                        unal = gr.Checkbox(value=True, label="Hizalamasız karşılaştırmayı da üret",
+                                           scale=2)
+                        ghost = gr.Checkbox(value=True, label="Referansın saydam silueti", scale=2)
+                with gr.Accordion("Ayrıntılı parametreler", open=False):
+                    with gr.Row():
+                        alpha = gr.Slider(0.1, 0.8, value=0.35, step=0.05,
+                                          label="Siluet saydamlığı")
+                        good = gr.Slider(5, 30, value=15, step=1, label="Yeşil eşiği (°)")
+                        bad = gr.Slider(15, 60, value=30, step=1, label="Kırmızı eşiği (°)")
+
+                with gr.Row():
+                    btn = gr.Button("Karşılaştır", variant="primary", elem_id="run-btn",
+                                    size="lg")
+                gr.HTML(METHOD_HTML)
+
+                # ---- 3. sonuclar: tam genislik
+                gr.HTML(_sec("3 · Sonuçlar"))
+                summary = gr.HTML(EMPTY_HTML)
+                with gr.Tabs():
+                    with gr.Tab("Hizalanmış video"):
+                        out_al = gr.Video(show_label=False, height=520)
+                        gr.HTML(LEGEND_HTML)
+                    with gr.Tab("Hizalamasız video"):
+                        out_un = gr.Video(show_label=False, height=520)
+                    with gr.Tab("DTW eşleşme grafiği"):
+                        dtw_img = gr.Image(show_label=False, type="filepath", height=520)
+                    with gr.Tab("Örnek kare"):
+                        ex_img = gr.Image(show_label=False, type="filepath", height=520)
+                with gr.Accordion("İşlem kaydı", open=False):
+                    logs = gr.Textbox(show_label=False, lines=14, max_lines=20,
+                                      autoscroll=True)
+
+                btn.click(compare,
+                          inputs=[ref_in, usr_in, mirror, ghost, alpha, good, bad, unal],
+                          outputs=[summary, out_al, out_un, dtw_img, ex_img, logs])
+            with gr.Tab("Canlı mod"):
+                gr.HTML(_sec("1 · Referans"))
+                choices = _ref_choices()
+                with gr.Row(equal_height=True):
+                    live_ref = gr.Dropdown(choices=choices,
+                                           value=choices[0][1] if choices else None,
+                                           label="Hazır referans videolar", scale=2)
+                    live_up = gr.Video(sources=["upload"], height=200, scale=2,
+                                       label="… ya da başka bir referans yükle (seçimi geçersiz kılar)")
+                gr.HTML(_sec("2 · Ayarlar"))
+                with gr.Group():
+                    with gr.Row(equal_height=True):
+                        live_cam = gr.Number(value=0, precision=0, label="Kamera numarası",
+                                             info="Dahili kamera genelde 0, harici kamera 1")
+                        live_mirror = gr.Checkbox(value=True, label="Kamerayı aynala",
+                                                  info="Eğitmeni ayna gibi takip ediyorsanız açık kalsın")
+                        live_ghost = gr.Checkbox(value=True, label="Referansın saydam silueti",
+                                                 info="Eğitmen yarı saydam olarak üzerinize bindirilir")
+                        live_back = gr.Slider(0.5, 3.0, value=1.5, step=0.25,
+                                              label="Tempo toleransı (sn)",
+                                              info="Eğitmenin en fazla bu kadar gerisinde kalmak hata sayılmaz")
+                with gr.Row():
+                    live_btn = gr.Button("Canlı modu başlat", variant="primary", size="lg",
+                                         elem_id="run-btn-live")
+                gr.HTML('<div class="note">Butona basınca kamera görüntünüzle tam ekran bir '
+                        'pencere açılır: SPACE ile başlar, ESC ile çıkar. Referans video bitince '
+                        'kaydınız otomatik olarak tam analizden (DTW + uzamsal hizalama) geçer ve '
+                        'sonuçlar aşağıda görünür. Tarayıcıda webcam açıksa önce kapatın.</div>')
+                gr.HTML(_sec("3 · Sonuçlar"))
+                live_summary = gr.HTML(EMPTY_HTML)
+                with gr.Tabs():
+                    with gr.Tab("Canlı ekran kaydı"):
+                        live_scr = gr.Video(show_label=False, height=520)
+                    with gr.Tab("Hizalanmış video (tam analiz)"):
+                        live_al = gr.Video(show_label=False, height=520)
+                        gr.HTML(LEGEND_HTML)
+                    with gr.Tab("DTW eşleşme grafiği"):
+                        live_dtw = gr.Image(show_label=False, type="filepath", height=520)
+                    with gr.Tab("Örnek kare"):
+                        live_ex = gr.Image(show_label=False, type="filepath", height=520)
+                with gr.Accordion("İşlem kaydı", open=False):
+                    live_logs = gr.Textbox(show_label=False, lines=14, max_lines=20,
+                                           autoscroll=True)
+                live_btn.click(live_run,
+                               inputs=[live_ref, live_up, live_cam, live_mirror, live_back,
+                                       live_ghost],
+                               outputs=[live_summary, live_scr, live_al, live_dtw, live_ex,
+                                        live_logs])
     return demo
 
 

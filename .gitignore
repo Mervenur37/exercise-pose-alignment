@@ -5,3 +5,5 @@ output/
 videos/prepared/
 models/*.task
 yedek/
+videos/yuklenen/
+ayarlar.json

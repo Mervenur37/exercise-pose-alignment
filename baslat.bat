@@ -6,8 +6,9 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-echo Arayuz aciliyor... Tarayici kendiliginden acilacak (http://127.0.0.1:7860)
+".venv\Scripts\python.exe" -c "import flask" 2>nul || ".venv\Scripts\python.exe" -m pip install flask
+echo Arayuz aciliyor... Tarayici kendiliginden acilacak (http://127.0.0.1:5050)
 echo Kapatmak icin bu pencereyi kapatin.
 echo.
-".venv\Scripts\python.exe" app.py --open
+".venv\Scripts\python.exe" sunucu.py
 pause

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="tr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hareket Hizalama — Referans ve kullanıcı videosu karşılaştırma</title>
+<link rel="stylesheet" href="/web/stil.css">
+</head>
+<body class="notranslate">
+
+<!-- ============================================================ TANITIM -->
+<div id="tanitim" class="gorunum">
+  <header class="ust-bar">
+    <div class="logo"><span class="logo-isaret"></span>Hareket Hizalama</div>
+    <nav>
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#renkler">Renkler</a>
+      <a href="#testler">Test durumları</a>
+      <a href="#modlar">Modlar</a>
+    </nav>
+    <button class="btn btn-ana" data-ac="uygulama">Uygulamayı aç</button>
+  </header>
+
+  <section class="hero">
+    <div class="hero-metin">
+      <p class="etiket">Görüntü İşleme dönem projesi</p>
+      <h1>Hareketini referansla <em>aynı anda, aynı yerde</em> karşılaştır.</h1>
+      <p class="aciklama">Bir referans egzersiz videosu ile senin videonu ya da kameranı
+        zaman ve konum olarak hizalar, iskeletleri üst üste bindirir ve hangi uzvun
+        ne kadar farklı olduğunu renklerle gösterir.</p>
+      <div class="hero-butonlar">
+        <button class="btn btn-ana btn-buyuk" data-ac="uygulama">Uygulamayı aç</button>
+        <a class="btn btn-cizgi btn-buyuk" href="#nasil">Nasıl çalışır?</a>
+      </div>
+    </div>
+    <div class="hero-gorsel" aria-hidden="true">
+      <svg viewBox="0 0 320 340" class="iskelet-svg">
+        <g class="ref-iskelet">
+          <circle cx="160" cy="52" r="22"/>
+          <line x1="160" y1="74" x2="160" y2="180"/>
+          <line x1="160" y1="96" x2="104" y2="60"/><line x1="104" y1="60" x2="70" y2="24"/>
+          <line x1="160" y1="96" x2="216" y2="60"/><line x1="216" y1="60" x2="250" y2="24"/>
+          <line x1="160" y1="180" x2="124" y2="250"/><line x1="124" y1="250" x2="112" y2="320"/>
+          <line x1="160" y1="180" x2="196" y2="250"/><line x1="196" y1="250" x2="208" y2="320"/>
+        </g>
+        <g class="kul-iskelet">
+          <circle cx="164" cy="56" r="20" class="eklem"/>
+          <line class="yesil" x1="164" y1="76" x2="162" y2="182"/>
+          <line class="yesil" x1="163" y1="98" x2="108" y2="64"/><line class="sari" x1="108" y1="64" x2="88" y2="18"/>
+          <line class="yesil" x1="163" y1="98" x2="218" y2="66"/><line class="kirmizi" x1="218" y1="66" x2="278" y2="78"/>
+          <line class="yesil" x1="162" y1="182" x2="128" y2="252"/><line class="yesil" x1="128" y1="252" x2="116" y2="322"/>
+          <line class="yesil" x1="162" y1="182" x2="198" y2="252"/><line class="sari" x1="198" y1="252" x2="222" y2="318"/>
+        </g>
+      </svg>
+      <div class="hero-not"><span class="nokta yesil"></span>uyumlu
+        <span class="nokta sari"></span>biraz farklı <span class="nokta kirmizi"></span>farklı
+        <span class="nokta beyaz"></span>referans</div>
+    </div>
+  </section>
+
+  <section class="sayilar">
+    <div><b>33</b><span>vücut noktası (MediaPipe Pose)</span></div>
+    <div><b>0,5×–2×</b><span>hız farkı tolere edilir</span></div>
+    <div><b>2</b><span>mod: video ve canlı kamera</span></div>
+    <div><b>4</b><span>test durumu</span></div>
+  </section>
+
+  <section class="bolum" id="neden">
+    <h2>Neden gerekli?</h2>
+    <div class="iki-sutun">
+      <p>İki videoyu yan yana koyup bakmak yanıltıcıdır: kişi daha yavaş ya da hızlı
+        yapabilir, kameraya daha uzak durabilir, kadrajın kenarında olabilir. Bu durumda
+        aynı karedeki iki poz aslında hareketin farklı anlarına aittir.</p>
+      <p>Bu araç önce iki videoda <b>aynı anı</b> eşler (zamansal hizalama), sonra
+        referans iskeleti kullanıcının <b>yerine ve boyuna</b> taşır (uzamsal hizalama).
+        Böylece görülen fark hız ya da konum farkı değil, gerçek hareket farkıdır.</p>
+    </div>
+  </section>
+
+  <section class="bolum" id="nasil">
+    <h2>Nasıl çalışır?</h2>
+    <ol class="adimlar">
+      <li><span class="adim-no">1</span><h3>Vücut noktaları</h3>
+        <p>MediaPipe Pose her karede omuz, dirsek, kalça, diz gibi 33 noktayı bulur.
+          Görünmeyen noktalar boş bırakılır ve komşu karelerden tamamlanır.</p></li>
+      <li><span class="adim-no">2</span><h3>Zamansal hizalama (DTW)</h3>
+        <p>Pozlar eklem açılarına çevrilir. DTW, iki dizinin en iyi eşleşen karelerini
+          bulur. Eğim sınırı sayesinde hız oranı 0,5× ile 2× arasında kalır.</p></li>
+      <li><span class="adim-no">3</span><h3>Uzamsal hizalama</h3>
+        <p>Referans iskelet kalça merkezine göre kaydırılır ve gövde uzunluğuna göre
+          ölçeklenir. Uzak duran ya da kenarda olan kişi de doğru karşılaştırılır.</p></li>
+      <li><span class="adim-no">4</span><h3>Fark gösterimi</h3>
+        <p>Her uzvun yönü referansla karşılaştırılır. Açı farkına göre uzuv yeşil, sarı
+          ya da kırmızı çizilir; referans beyaz iskelet ve saydam siluet olarak görünür.</p></li>
+    </ol>
+  </section>
+
+  <section class="bolum koyu" id="renkler">
+    <h2>Renkler ne anlatıyor?</h2>
+    <div class="renk-kartlari">
+      <div class="renk-kart"><span class="cubuk yesil"></span><h3>Yeşil</h3><p>Açı farkı 15°'den az. Hareket referansla uyumlu.</p></div>
+      <div class="renk-kart"><span class="cubuk sari"></span><h3>Sarı</h3><p>15°–30° arası. Küçük bir sapma var.</p></div>
+      <div class="renk-kart"><span class="cubuk kirmizi"></span><h3>Kırmızı</h3><p>30°'den fazla. Uzuv belirgin şekilde farklı.</p></div>
+      <div class="renk-kart"><span class="cubuk gri"></span><h3>Gri</h3><p>Nokta güvenilir görünmüyor (kadraj dışı ya da kapalı).</p></div>
+    </div>
+    <p class="kucuk-not">Eşikler Ayarlar panelinden değiştirilebilir. Uyum skoru: her uzuv için
+      100 × (1 − açı farkı / 60°), kare başına ortalama.</p>
+  </section>
+
+  <section class="bolum" id="testler">
+    <h2>Test durumları</h2>
+    <div class="test-kartlari">
+      <div class="test-kart"><h3>Farklı hız</h3><p>Kullanıcı hareketi daha yavaş yapıyor.</p>
+        <div class="olcum"><b>%98,6</b><span>hizalı uyum, doğru kare eşleşmesi</span></div>
+        <div class="bar"><i style="--d:.986"></i></div></div>
+      <div class="test-kart"><h3>Farklı konum ve boy</h3><p>Kişi uzakta ve kadrajın kenarında.</p>
+        <div class="olcum"><b>0,60</b><span>ölçek doğru bulundu</span></div>
+        <div class="bar"><i style="--d:.6"></i></div></div>
+      <div class="test-kart"><h3>Bilerek hatalı</h3><p>Bir bölümde hareket yanlış yapılıyor.</p>
+        <div class="olcum"><b>%81</b><span>hatalı bölümde düşen uyum</span></div>
+        <div class="bar"><i style="--d:.81"></i></div></div>
+      <div class="test-kart"><h3>Zor an</h3><p>Kapanma ve bulanıklık olan kareler.</p>
+        <div class="olcum"><b>%80 / %92</b><span>kapalı / bulanık bölüm</span></div>
+        <div class="bar"><i style="--d:.86"></i></div></div>
+    </div>
+  </section>
+
+  <section class="bolum" id="modlar">
+    <h2>İki kullanım şekli</h2>
+    <div class="iki-sutun mod-kartlari">
+      <div class="mod-kart"><h3>Video ile karşılaştır</h3>
+        <p>Referans videoyu seç, kendi videonu yükle ya da tarayıcıda kameradan kaydet.
+          Hizalı ve hizasız sonuç videoları, DTW grafiği ve örnek kare üretilir.</p></div>
+      <div class="mod-kart"><h3>Canlı mod</h3>
+        <p>Tam ekran pencerede kameran ve referans birlikte oynar. Referans iskelet
+          üzerine biner, anlık uyum gösterilir. Bitince tam analiz kendiliğinden yapılır.</p></div>
+    </div>
+  </section>
+
+  <section class="kapanis">
+    <h2>Denemeye hazır mısın?</h2>
+    <button class="btn btn-ana btn-buyuk" data-ac="uygulama">Uygulamayı aç</button>
+    <p class="kunye">Eskişehir Osmangazi Üniversitesi · Bilgisayar Mühendisliği · Görüntü İşleme dersi<br>
+      Mervenur Çakmakoğlu · Rümeysa Çelik</p>
+  </section>
+</div>
+
+<!-- ============================================================ UYGULAMA -->
+<div id="uygulama" class="gorunum gizli">
+  <aside class="yan-menu">
+    <div class="logo"><span class="logo-isaret"></span>Hareket Hizalama</div>
+    <nav>
+      <button class="menu-ogesi aktif" data-sayfa="video"><span class="ikon ikon-video"></span>Video ile karşılaştır</button>
+      <button class="menu-ogesi" data-sayfa="canli"><span class="ikon ikon-canli"></span>Canlı mod</button>
+      <button class="menu-ogesi" data-sayfa="gecmis"><span class="ikon ikon-gecmis"></span>Geçmiş sonuçlar</button>
+    </nav>
+    <div class="menu-alt">
+      <button class="menu-ogesi" id="ayarlar-ac"><span class="ikon ikon-ayar"></span>Ayarlar</button>
+      <button class="menu-ogesi" data-ac="tanitim"><span class="ikon ikon-ev"></span>Tanıtım sayfası</button>
+      <div class="ayar-ozeti" id="ayar-ozeti"></div>
+    </div>
+  </aside>
+
+  <main class="icerik">
+    <!-- ---------------------------------------------- VIDEO -->
+    <section class="sayfa" id="sayfa-video">
+      <div class="sayfa-baslik">
+        <div><h1>Video ile karşılaştır</h1>
+          <p>Referansı seç, kendi videonu ekle, karşılaştır.</p></div>
+      </div>
+
+      <div class="kart">
+        <div class="kart-baslik"><span class="adim-no kucuk">1</span>Referans video</div>
+        <div class="ref-listesi" data-ref-grup="video"></div>
+      </div>
+
+      <div class="kart">
+        <div class="kart-baslik"><span class="adim-no kucuk">2</span>Senin videon</div>
+        <div class="segment" id="kul-kaynak">
+          <button class="aktif" data-k="dosya">Dosya yükle</button>
+          <button data-k="kamera">Kameradan kaydet</button>
+        </div>
+        <div id="kul-dosya-alani">
+          <label class="birak-alani" id="kul-birak">
+            <input type="file" id="kul-dosya" accept="video/*" hidden>
+            <span class="birak-metin">Videoyu buraya sürükle ya da <u>seç</u></span>
+            <span class="birak-alt">mp4, mov, avi, webm</span>
+          </label>
+          <video id="kul-onizleme" class="onizleme gizli" controls muted></video>
+        </div>
+        <div id="kul-kamera-alani" class="gizli">
+          <div class="kamera-kutu">
+            <video id="kamera-goruntu" autoplay muted playsinline></video>
+            <div class="kayit-rozet gizli" id="kayit-rozet"><span></span>KAYIT <b id="kayit-sure">0:00</b></div>
+          </div>
+          <div class="satir">
+            <button class="btn btn-cizgi" id="kamera-baslat">Kamerayı aç</button>
+            <button class="btn btn-kirmizi gizli" id="kayit-baslat">Kaydı başlat</button>
+            <button class="btn btn-cizgi gizli" id="kayit-durdur">Kaydı bitir</button>
+            <span class="ipucu" id="kamera-ipucu">Tüm vücudun kadrajda olacak şekilde dur.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="eylem-satiri">
+        <button class="btn btn-ana btn-buyuk" id="karsilastir">Karşılaştır</button>
+        <span class="ipucu" id="video-ipucu"></span>
+      </div>
+
+      <div class="kart gizli" data-ilerleme="video"></div>
+      <div class="sonuc gizli" data-sonuc="video"></div>
+    </section>
+
+    <!-- ---------------------------------------------- CANLI -->
+    <section class="sayfa gizli" id="sayfa-canli">
+      <div class="sayfa-baslik">
+        <div><h1>Canlı mod</h1>
+          <p>Kameran ve referans tam ekranda birlikte oynar, uyum anlık görünür.</p></div>
+      </div>
+
+      <div class="kart">
+        <div class="kart-baslik"><span class="adim-no kucuk">1</span>Referans video</div>
+        <div class="ref-listesi" data-ref-grup="canli"></div>
+      </div>
+
+      <div class="kart">
+        <div class="kart-baslik"><span class="adim-no kucuk">2</span>Nasıl kullanılır?</div>
+        <ol class="liste">
+          <li>Başlat'a basınca bu bilgisayarda tam ekran bir pencere açılır.</li>
+          <li>Kendini tam boy görecek şekilde dur, <kbd>SPACE</kbd> ile başlat. 3-2-1 sayımından sonra referans oynar.</li>
+          <li>İstediğin an <kbd>ESC</kbd> ile bitir. Ardından tam analiz yapılır ve sonuçlar burada görünür.</li>
+        </ol>
+        <p class="ipucu">Kamera başka bir uygulamada (ya da bu sayfadaki kayıt bölümünde) açıksa önce onu kapat.</p>
+        <div class="ayar-cipleri" id="canli-ayar-cipleri"></div>
+      </div>
+
+      <div class="eylem-satiri">
+        <button class="btn btn-ana btn-buyuk" id="canli-baslat">Canlı modu başlat</button>
+        <span class="ipucu" id="canli-ipucu"></span>
+      </div>
+
+      <div class="kart gizli" data-ilerleme="canli"></div>
+      <div class="sonuc gizli" data-sonuc="canli"></div>
+    </section>
+
+    <!-- ---------------------------------------------- GECMIS -->
+    <section class="sayfa gizli" id="sayfa-gecmis">
+      <div class="sayfa-baslik">
+        <div><h1>Geçmiş sonuçlar</h1><p>Daha önce yapılan karşılaştırmalar. Açmak için tıkla.</p></div>
+        <button class="btn btn-cizgi" id="gecmis-yenile">Yenile</button>
+      </div>
+      <div class="kart tablo-kart"><table class="tablo" id="gecmis-tablo">
+        <thead><tr><th>Tarih</th><th>Tür</th><th>Referans</th><th>Uyum</th><th>Hizasız</th><th></th></tr></thead>
+        <tbody></tbody></table>
+        <p class="bos gizli" id="gecmis-bos">Henüz sonuç yok.</p>
+      </div>
+      <div class="sonuc gizli" data-sonuc="gecmis"></div>
+    </section>
+  </main>
+
+  <!-- ---------------------------------------------- AYARLAR -->
+  <div class="perde gizli" id="perde"></div>
+  <aside class="cekmece" id="ayarlar" aria-hidden="true">
+    <div class="cekmece-baslik"><h2>Ayarlar</h2><button class="kapat" id="ayarlar-kapat" aria-label="Kapat">×</button></div>
+    <div class="cekmece-govde">
+      <h3>Görünüm</h3>
+      <label class="anahtar"><input type="checkbox" name="siluet"><span></span>Referansı saydam siluet olarak göster</label>
+      <label class="kaydirici">Siluet saydamlığı <output></output>
+        <input type="range" name="siluet_saydamlik" min="0.1" max="0.7" step="0.05"></label>
+      <label class="kaydirici">Yeşil eşik (derece) <output></output>
+        <input type="range" name="yesil_esik" min="5" max="30" step="1"></label>
+      <label class="kaydirici">Kırmızı eşik (derece) <output></output>
+        <input type="range" name="kirmizi_esik" min="15" max="60" step="1"></label>
+
+      <h3>Video karşılaştırma</h3>
+      <label class="secim">Ayna (sağ-sol) referans
+        <select name="ayna"><option value="auto">Otomatik bul</option><option value="yes">Hep aynala</option><option value="no">Aynalama</option></select></label>
+      <label class="anahtar"><input type="checkbox" name="hizasiz_uret"><span></span>Karşılaştırma için hizasız video da üret</label>
+
+      <h3>Canlı mod</h3>
+      <label class="secim">Kamera numarası
+        <select name="kamera"><option value="0">0 (dahili)</option><option value="1">1</option><option value="2">2</option></select></label>
+      <label class="anahtar"><input type="checkbox" name="kamera_ayna"><span></span>Kamerayı ayna gibi göster</label>
+      <label class="kaydirici">Tempo toleransı (sn geriye) <output></output>
+        <input type="range" name="tempo_toleransi" min="0.5" max="4" step="0.5"></label>
+    </div>
+    <div class="cekmece-alt">
+      <button class="btn btn-cizgi" id="ayarlar-varsayilan">Varsayılana dön</button>
+      <button class="btn btn-ana" id="ayarlar-kaydet">Kaydet</button>
+    </div>
+  </aside>
+  <div class="bildirim gizli" id="bildirim"></div>
+</div>
+
+<template id="ref-kart-sablon">
+  <label class="ref-kart">
+    <input type="radio">
+    <div class="ref-kapak"><img alt=""><span class="ref-sure"></span></div>
+    <div class="ref-ad"></div>
+  </label>
+</template>
+
+<script src="/web/uygulama.js"></script>
+</body>
+</html>

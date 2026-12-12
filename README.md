@@ -17,9 +17,11 @@ colour-coded limbs.
 | `pose.py` | MediaPipe Pose Landmarker extraction, low-confidence handling, smoothing, cache |
 | `align.py` | Spatial alignment, DTW temporal alignment, limb difference measure |
 | `render.py` | Overlay drawing (reference skeleton, coloured user skeleton, ghost, labels) |
-| `app.py` | Optional Gradio web interface (upload or webcam-record, one-click comparison) |
+| `sunucu.py`, `web/` | Web interface: introduction page + app with sidebar (video, live, history, settings) |
+| `app.py` | Gradio interface, used in Google Colab |
 | `Yoga_Alignment_Colab.ipynb` | Google Colab notebook that runs everything step by step |
 | `kurulum.bat` / `baslat.bat` | Windows: one-time setup / start the web interface |
+| `canli.py` / `baslat_canli.bat` | Optional live (real-time) webcam mode |
 | `requirements.txt` | Python packages |
 
 ## Setup
@@ -78,14 +80,46 @@ The console summary also reports the mean limb angle difference, the share of li
 ### Web interface (optional)
 
 ```bash
-pip install gradio
-python app.py            # local: http://127.0.0.1:7860
-python app.py --share    # also creates a temporary public link
+pip install flask
+python sunucu.py         # local: http://127.0.0.1:5050 (opens the browser)
 ```
 
-The interface converts every input to H.264 / 30 fps (webcam recordings and phone
-videos included) and then runs `main.py` in the background, so its results are
-identical to the command-line results.
+`sunucu.py` (Flask) serves the interface in `web/`: a scrolling introduction page
+(what the tool does, how it works, colour meaning, test cases) and, behind the
+**Uygulamayı aç** button, the application with a left menu:
+
+* **Video ile karşılaştır** – pick a reference (or upload one), upload a user video or
+  record it with the webcam in the browser, then compare. Shows the aligned and
+  unaligned videos, DTW plot, example frame, scores and the bones that differ most.
+* **Canlı mod** – starts `canli.py` (full-screen window on this computer) and shows the
+  results when it ends.
+* **Geçmiş sonuçlar** – earlier runs from `output/runs/` and `output/canli/`.
+* **Ayarlar** – ghost silhouette, thresholds, mirror mode, camera number, tempo
+  tolerance (saved to `ayarlar.json`).
+
+Every input is converted to H.264 / 30 fps first and `main.py` runs in the background,
+so the results are identical to the command-line results. `app.py` (Gradio) is kept
+for Google Colab, where a Flask page cannot be opened directly.
+
+### Live webcam mode (optional)
+
+```bash
+python canli.py --ref videos/durus_referans_1dk.mp4          # webcam 0, full screen
+python canli.py --ref videos/durus_referans_1dk.mp4 --cam 1  # another camera
+```
+
+The webcam image (mirrored) fills the screen with the reference skeleton and the
+colour-coded user skeleton drawn on it; the reference video, the live match score and
+the timing offset are shown on the right. DTW needs the whole movement, so during
+the live phase each webcam frame is matched to the most similar reference frame in a
+sliding window around the current reference time (1.5 s back, 0.5 s ahead, with a small
+penalty for distance from the current time), a simplified form of online DTW. When the
+reference video ends, the webcam recording is saved and `main.py` runs the full
+analysis (slope-constrained DTW + spatial alignment) on it automatically. The same mode
+can be started from the **Canlı mod** page of the web interface (`sunucu.py`), which also
+shows the results when the run ends (local computer only, not in Colab). Outputs go to
+`output/canli/<timestamp>/` (`kullanici_kaydi.mp4`, `canli_ekran.mp4` screen
+recording, `aligned.mp4`, DTW plot and example frame).
 
 ## Method
 

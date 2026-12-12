@@ -29,6 +29,8 @@ yoga_align/
 ├── align.py     # uzamsal hizalama, eğim sınırlı DTW (numba; yedek: tslearn), uzuv fark ölçümü, skor
 ├── render.py    # OpenCV çizimleri (video İÇİNE gömülen iskelet, panel, etiketler)
 ├── app.py       # Gradio web arayüzü  <-- ARAYÜZ DÜZENLEMESİ BURADA
+├── canli.py     # canlı webcam modu (OpenCV tam ekran; kayan pencere eşleştirme; sonda main.py ile tam analiz)
+├── baslat_canli.bat  # Windows: canlı modu başlatır (referans seçtirir)
 ├── requirements.txt
 ├── README.md                    # İngilizce, teslim edilecek README
 ├── Yoga_Alignment_Colab.ipynb   # Colab notebook (kod dosyalarını %%writefile ile içerir)
@@ -121,6 +123,7 @@ Beklenen: ortalama uyum ~%98, örnek eşleşme ~ "kullanici kare 733 = referans 
 - [x] Kod + CLI + README + Colab notebook, Colab'de test edildi (Tasks API çalışıyor)
 - [x] Gradio arayüzü (yükleme + webcam), sade "laboratuvar aracı" tasarımı, sonuç tablosu
 - [x] GitHub reposu: `exercise-pose-alignment`
+- [x] Canlı webcam modu (canli.py), videoyu kamera gibi kullanarak test edildi
 - [ ] Gerçek kullanıcı videoları (normal / yavaş / uzakta-kenarda / bilerek hatalı)
 - [ ] 1 sayfalık rapor (`docs/proje_brief.docx` içindeki şablon)
 - [ ] ~5 dk sunum + kısa demo videosu
