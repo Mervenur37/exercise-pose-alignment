@@ -1,6 +1,7 @@
 # Exercise Pose Alignment
 
 *Image Processing term project, Eskişehir Osmangazi University (ESOGÜ).*
+*Mervenur Çakmakoğlu (152120221128), Rümeysa Çelik (152120211125)*
 Aligning and overlaying a reference exercise movement and a user movement.
 
 This application places a reference exercise movement over a user performing the
@@ -150,6 +151,44 @@ recording, `aligned.mp4`, DTW plot and example frame).
 5. **Difference display:** for each limb segment, the angle between the reference and
    user direction vectors is computed: below 15° green, 15–30° yellow, above 30° red.
    The match score is the mean of `1 − diff/60°`, clipped to 0–100 %.
+
+## Tested versions
+
+Windows 11, Python 3.12.10, mediapipe 1.3.0 (`pose_landmarker_full.task`, float16),
+opencv-python 5.1.0, numpy 2.5.5, numba 0.68.1, tslearn 0.10.0, scipy 1.18.1,
+matplotlib 3.11.2, imageio-ffmpeg 0.8.2, Flask 3.1.3, Gradio 6.33.0 (Colab only).
+
+Key parameters: visibility threshold 0.5, smoothing 5 frames, DTW speed ratio 0.5x–2x,
+green < 15°, yellow 15–30°, red > 30°, silhouette alpha 0.35.
+
+## Test videos
+
+| Test case | Reference | Result |
+|---|---|---|
+| Different speed | `videos/sabah_sporu_ilk3.mp4` (first 3 moves, 30 s) | User 53 s. User frame 265 ↔ reference 133, 1149 ↔ 671. Aligned 68.1 %, unaligned 64.8 % |
+| Deliberate difference | same recording | Arm held sideways instead of up stays red after alignment (60–68°) |
+| Different position / scale | `videos/referans_video_kisa.mp4` (8 moves, 80 s), live mode | Scale 1.29 (near) and 1.12 (far); the overlay stays on the body |
+| Difficult sequence | same, live mode | Motion blur in fast moves, 6.6 % low-confidence landmarks |
+
+The user videos are our own webcam recordings (front view, fixed camera).
+
+## Our work and existing code
+
+- **Existing tools used:** the pretrained MediaPipe Pose Landmarker model, OpenCV
+  (video reading/writing, drawing, warping), `tslearn.metrics.dtw_path` (only as a
+  fallback), ffmpeg (video conversion), Flask/Gradio (interfaces). No code was copied
+  from other repositories.
+- **Implemented in this project:** pose cleaning (interpolation, smoothing,
+  low-confidence marking), features, the slope-constrained DTW, mirror detection,
+  spatial alignment, limb difference measure and colouring, silhouette overlay,
+  output files, live mode and the web interface.
+
+## Use of generative AI
+
+We used Claude (Anthropic) as an assistant during development: to discuss the method,
+to help write and debug parts of the code, and to help with the README and report text.
+We chose the movement and videos, recorded and ran the tests, checked the outputs and
+decided on the final parameters and design.
 
 ## Limitations
 

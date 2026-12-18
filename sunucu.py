@@ -50,7 +50,8 @@ DEFAULT_SETTINGS = {
 }
 
 REF_NAMES = {"durus_referans_1dk.mp4": "Duruş egzersizleri",
-             "referans_video_kisa.mp4": "Sabah sporu"}
+             "referans_video_kisa.mp4": "Sabah sporu",
+             "sabah_sporu_ilk3.mp4": "Sabah sporu (ilk 3 hareket)"}
 
 BONE_NAMES = {
     "sol_ust_kol": "Sol üst kol", "sol_on_kol": "Sol ön kol",
