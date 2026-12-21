@@ -163,14 +163,21 @@ green < 15°, yellow 15–30°, red > 30°, silhouette alpha 0.35.
 
 ## Test videos
 
-| Test case | Reference | Result |
-|---|---|---|
-| Different speed | `videos/sabah_sporu_ilk3.mp4` (first 3 moves, 30 s) | User 53 s. User frame 265 ↔ reference 133, 1149 ↔ 671. Aligned 68.1 %, unaligned 64.8 % |
-| Deliberate difference | same recording | Arm held sideways instead of up stays red after alignment (60–68°) |
-| Different position / scale | `videos/referans_video_kisa.mp4` (8 moves, 80 s), live mode | Scale 1.29 (near) and 1.12 (far); the overlay stays on the body |
-| Difficult sequence | same, live mode | Motion blur in fast moves, 6.6 % low-confidence landmarks |
+| Test case | Reference | User video | Result |
+|---|---|---|---|
+| Different speed | `videos/sabah_sporu_ilk3.mp4` (first 3 moves, 30 s) | `videos/test_kayitlari/1_yavas_ve_bilerek_hata.mp4` (53 s) | User frame 265 ↔ reference 133, 1149 ↔ 671. Aligned 68.1 %, unaligned 64.8 % |
+| Deliberate difference | same | same | Arm held sideways instead of up stays red after alignment (60–68°) |
+| Different position / scale | `videos/referans_video_kisa.mp4` (8 moves, 80 s), live mode | `videos/test_kayitlari/2_yakin_canli_mod.mp4` and `3_uzak_canli_mod.mp4` | Scale 1.29 (near) and 1.12 (far); the overlay stays on the body |
+| Difficult sequence | same, live mode | `videos/test_kayitlari/2_yakin_canli_mod.mp4` | Motion blur in fast moves, 6.6 % low-confidence landmarks |
 
-The user videos are our own webcam recordings (front view, fixed camera).
+The user videos are our own webcam recordings (front view, fixed camera). To reproduce a test:
+
+```bash
+python main.py --ref videos/sabah_sporu_ilk3.mp4 --user videos/test_kayitlari/1_yavas_ve_bilerek_hata.mp4 --out output/aligned.mp4
+python main.py --ref videos/sabah_sporu_ilk3.mp4 --user videos/test_kayitlari/1_yavas_ve_bilerek_hata.mp4 --out output/unaligned.mp4 --no-align
+```
+
+A short output video with all test cases is in `docs/cikti_videosu.mp4`, and the one page report in `docs/Rapor.docx`.
 
 ## Our work and existing code
 
